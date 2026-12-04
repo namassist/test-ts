@@ -18,7 +18,7 @@ npm run dev              # http://localhost:3000
 | `db:up` | Start only the `db` container (Postgres 17, `127.0.0.1:5433`) |
 | `db:generate` | Generate a SQL migration after editing `src/server/db/schema.ts` |
 | `db:migrate` | Apply migrations in `drizzle/` |
-| `db:seed` | Wipe + load deterministic demo data (refuses in `NODE_ENV=production`) |
+| `db:seed` | Wipe + load deterministic demo data (refuses in `NODE_ENV=production`; `--if-empty` never wipes) |
 | `db:studio` | Drizzle Studio |
 | `typecheck` | `tsc --noEmit` |
 
@@ -34,6 +34,12 @@ curl localhost:3000/api/health                # {"status":"ok","db":{"status":"u
 
 Set `POSTGRES_PASSWORD` (and friends) in the environment or a `.env` next to the compose
 file. The defaults are for local use only.
+
+### Dokploy (VPS)
+
+Step-by-step guide: **[docs/DEPLOY-DOKPLOY.md](docs/DEPLOY-DOKPLOY.md)**. It uses
+`docker-compose.dokploy.yml`: no host ports, Traefik routing via `dokploy-network`, a required
+`POSTGRES_PASSWORD`, and an optional one-time demo seed (`SEED_DEMO_DATA=true`).
 
 ### Any other platform
 

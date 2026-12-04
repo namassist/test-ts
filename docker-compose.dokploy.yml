@@ -1,0 +1,68 @@
+# Production stack for Dokploy (Compose service → Compose Path: ./docker-compose.dokploy.yml)
+#
+# Set these in Dokploy → Environment (Dokploy writes them to .env next to this file):
+#   POSTGRES_PASSWORD=<long random, letters+digits only>   (required)
+#   SEED_DEMO_DATA=true                                     (optional: load 5,000 demo employees once)
+#
+# Startup order: db (healthy) → migrate (one-shot) → app. The optional seed job
+# only inserts when the employees table is empty, so redeploys never wipe data.
+# Nothing is published on host ports: Traefik (dokploy-network) routes your
+# domain to app:3000, and Postgres is only reachable on the internal network.
+
+x-db-url: &db-url postgres://${POSTGRES_USER:-staffbook}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-staffbook}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-staffbook}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-staffbook}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: migrator }
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  seed:
+    build: { context: ., target: build }
+    command: ["npx", "tsx", "scripts/seed.ts", "--if-empty"]
+    environment:
+      DATABASE_URL: *db-url
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      SEED_ALLOW_PRODUCTION: "1"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: "no"
+
+  app:
+    build: { context: ., target: runtime }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *db-url
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+    expose:
+      - "3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks:
+      - default
+      - dokploy-network
+
+volumes:
+  pgdata:
+
+networks:
+  dokploy-network:
+    external: true

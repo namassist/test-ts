@@ -1,9 +1,12 @@
 /**
  * Seeds 5,000 deterministic employees + review history.
- * Idempotent: wipes the tables first. Refuses to run in production unless
- * SEED_ALLOW_PRODUCTION=1 is set.
  *
- *   npm run db:seed
+ *   npm run db:seed              wipe + reload (dev)
+ *   tsx scripts/seed.ts --if-empty
+ *                                only seed when `employees` is empty; never wipes.
+ *                                Used by the Dokploy stack, gated by SEED_DEMO_DATA=true.
+ *
+ * Refuses to run with NODE_ENV=production unless SEED_ALLOW_PRODUCTION=1.
  */
 import postgres from 'postgres'
 import { drizzle } from 'drizzle-orm/postgres-js'
@@ -18,6 +21,12 @@ import {
 } from '../src/lib/employees.schema'
 
 const TOTAL = Number(process.env.SEED_COUNT ?? 5000)
+const IF_EMPTY = process.argv.includes('--if-empty')
+
+if (IF_EMPTY && process.env.SEED_DEMO_DATA !== 'true') {
+  console.log('• demo seed skipped (set SEED_DEMO_DATA=true to enable)')
+  process.exit(0)
+}
 
 if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== '1') {
   console.error('Refusing to seed with NODE_ENV=production (set SEED_ALLOW_PRODUCTION=1 to override).')
@@ -128,6 +137,16 @@ async function main() {
   const client = postgres(url, { max: 1, onnotice: () => {} })
   const db = drizzle(client)
   const t0 = Date.now()
+
+  if (IF_EMPTY) {
+    const [row] = await client<{ n: number }[]>`select count(*)::int as n from employees`
+    const n = row?.n ?? 0
+    if (n > 0) {
+      console.log(`• demo seed skipped: employees already has ${n} rows`)
+      await client.end()
+      return
+    }
+  }
   const { rows, reviews } = generate(TOTAL)
 
   await db.transaction(async (tx) => {
