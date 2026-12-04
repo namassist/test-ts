@@ -1,0 +1,57 @@
+# Local production-like stack.
+#   docker compose up -d --build                 # db → migrate → app
+#   docker compose --profile seed run --rm seed  # load 5,000 demo employees
+# Postgres is published on 127.0.0.1:5433 for local `npm run dev`.
+name: staffbook
+
+x-db-url: &db-url postgres://${POSTGRES_USER:-staffbook}:${POSTGRES_PASSWORD:-staffbook}@db:5432/${POSTGRES_DB:-staffbook}
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-staffbook}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-staffbook}
+      POSTGRES_DB: ${POSTGRES_DB:-staffbook}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build: { context: ., target: migrator }
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  seed:
+    profiles: [seed]
+    build: { context: ., target: build }
+    command: ["npx", "tsx", "scripts/seed.ts"]
+    environment:
+      DATABASE_URL: *db-url
+      NODE_ENV: development
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  app:
+    build: { context: ., target: runtime }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *db-url
+      DATABASE_POOL_MAX: 10
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

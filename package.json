@@ -1,0 +1,42 @@
+{
+  "name": "employee-directory",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "build:node": "NITRO_PRESET=node-server vite build",
+    "build:bun": "NITRO_PRESET=bun vite build",
+    "build:vercel": "NITRO_PRESET=vercel vite build",
+    "build:netlify": "NITRO_PRESET=netlify vite build",
+    "build:cloudflare": "NITRO_PRESET=cloudflare_module vite build",
+    "start": "node --env-file-if-exists=.env .output/server/index.mjs",
+    "typecheck": "tsc --noEmit",
+    "db:up": "docker compose up -d db",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
+    "db:studio": "drizzle-kit studio",
+    "db:setup": "npm run db:up && npm run db:migrate && npm run db:seed"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.170.0",
+    "drizzle-orm": "^0.45.4",
+    "nitro": "^3.0.261103-rc",
+    "postgres": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.1"
+  }
+}
